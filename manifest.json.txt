@@ -1,0 +1,11 @@
+{
+    "name": "Game Presence",
+    "description": "Show a game you pick as your Discord activity, with the real game's name, icon and game page.",
+    "authors": [
+        {
+            "name": "anas"
+        }
+    ],
+    "main": "index.js.txt",
+    "hash": "ac5eef59a99aca6bf0b1cafc266379efcded5ad0427737caf27c78b1ce3ff9b0"
+}

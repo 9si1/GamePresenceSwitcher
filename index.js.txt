@@ -1,0 +1,385 @@
+(function () {
+    /*
+     * Game Presence - a Vendetta/Revenge plugin for Endcord Mobile
+     *
+     * Shows a game you pick as your Discord activity, using that game's real
+     * Discord application id, so the name, the icon and the game page Discord
+     * shows when someone taps the activity are the real game's.
+     *
+     * Local only: it makes no network requests, reads no messages and never
+     * touches your token. It sends one local activity update to the client.
+     */
+    "use strict";
+
+    var React = vendetta.metro.common.React;
+    var RN = vendetta.metro.common.ReactNative;
+    var Forms = vendetta.ui.components.Forms;
+    var st = vendetta.plugin.storage;
+    var logger = vendetta.logger;
+
+    // [name, discord application id, developer]
+    var GAMES = [
+        ["Grand Theft Auto V Enhanced", "1421192030440263791", "Rockstar North"],
+        ["Grand Theft Auto V Legacy", "1402418714716143646", ""],
+        ["Grand Theft Auto IV", "1402418547124342845", ""],
+        ["Minecraft", "1402418491272986635", ""],
+        ["Counter-Strike 2", "1158877933042143272", "Valve"],
+        ["VALORANT", "700136079562375258", ""],
+        ["League of Legends", "1402418696126992445", ""],
+        ["Teamfight Tactics", "1544195652903247973", ""],
+        ["Legends of Runeterra", "1402418693958275202", ""],
+        ["Fortnite", "1402418703554842694", ""],
+        ["ROBLOX", "363445589247131668", ""],
+        ["ELDEN RING", "1402418436809953330", "FromSoftware, Inc."],
+        ["Cyberpunk 2077", "787443973538971748", "CD PROJEKT RED"],
+        ["Red Dead Redemption 2", "1402418648332898466", "Rockstar Games"],
+        ["Genshin Impact", "762434991303950386", ""],
+        ["Call of Duty", "1445181071103627284", "Infinity Ward"],
+        ["Call of Duty: Modern Warfare II", "1402418473128427573", "Infinity Ward"],
+        ["Call of Duty: Black Ops III", "359509332490059776", "Treyarch"],
+        ["Apex Legends", "542075586886107149", ""],
+        ["Dota 2", "356875988589740042", "Valve"],
+        ["PUBG: BATTLEGROUNDS", "1402418717781921935", "PUBG Corporation"],
+        ["Among Us", "1402418440685486130", "Innersloth"],
+        ["Terraria", "1402418344912752671", "Re-Logic"],
+        ["Stardew Valley", "359509387670192128", "ConcernedApe"],
+        ["Rocket League", "356877880938070016", ""],
+        ["Overwatch", "356875221078245376", ""],
+        ["Rainbow Six Siege", "356876590342340608", "Ubisoft Montreal"],
+        ["Destiny 2", "372438022647578634", "Bungie"],
+        ["Warframe", "1402418586244612216", "Digital Extremes"],
+        ["Rust", "1402418594532298837", "Facepunch Studios"],
+        ["ARK: Survival Evolved", "356887282982191114", ""],
+        ["The Witcher 3: Wild Hunt", "359510249486417920", "CD PROJEKT RED"],
+        ["The Elder Scrolls V: Skyrim - Special Edition", "359801269008859136", "Bethesda Game Studios"],
+        ["The Elder Scrolls V: Skyrim", "359507724196773888", "Bethesda Game Studios"],
+        ["Fallout 4", "359509759642042378", "Bethesda Game Studios"],
+        ["Hollow Knight", "363431029484027904", "Team Cherry"],
+        ["Hades", "1402418342127472751", "Supergiant Games"],
+        ["Celeste", "1402416901551816837", "Maddy Makes Games Inc."],
+        ["Sekiro: Shadows Die Twice", "1402416796874834143", ""],
+        ["DARK SOULS III", "359509500199436288", "FromSoftware, Inc."],
+        ["God of War", "1124351711486689290", "Santa Monica Studio"],
+        ["Marvel's Spider-Man Remastered", "1124351769175150702", "Insomniac Games"],
+        ["The Last of Us Part I", "1129504517474504826", "Naughty Dog LLC"],
+        ["Horizon Zero Dawn Remastered", "1302316534445637695", "Guerrilla Games"],
+        ["Assassin's Creed Valhalla", "775754545778786314", "Ubisoft Montreal"],
+        ["Far Cry 6", "1129504731715346442", "Ubisoft Toronto"],
+        ["Battlefield 2042", "1162076274622222346", "DICE"],
+        ["EA Sports FC 24", "1334662864165670912", "EA Canada"],
+        ["NBA 2K24", "1149856832777637988", "Visual Concepts"],
+        ["Mortal Kombat 1", "1151955648041468044", "NetherRealm Studios"],
+        ["TEKKEN 8", "1200228630245159032", "Bandai Namco Studios Inc."],
+        ["Street Fighter 6", "1129504307851567196", "CAPCOM Co., Ltd."],
+        ["Forza Horizon 5", "905961880789590076", "Playground Games"],
+        ["BeamNG.drive", "363413743335374859", "BeamNG"],
+        ["Euro Truck Simulator 2", "1402418075726254102", "SCS Software"],
+        ["Farming Simulator 22", "1129504162200166401", ""],
+        ["The Sims 4", "359509007423242240", "Maxis"],
+        ["Cities: Skylines II", "1166420945016201326", "Iceflake Studios"],
+        ["Age of Empires IV", "1129504181414273136", "World's Edge"],
+        ["Sid Meier's Civilization VI", "363413834301571072", "Firaxis Games"],
+        ["Total War: WARHAMMER III", "1124353392672780388", "CREATIVE ASSEMBLY"],
+        ["Hearts of Iron IV", "358421669603311616", "Paradox Development Studio"],
+        ["Crusader Kings III", "1124351691123343500", ""],
+        ["Stellaris", "363408909962182683", "Paradox Development Studio"],
+        ["Factorio", "358422126602223616", "Wube Software LTD."],
+        ["Satisfactory", "1402416959819350078", "Coffee Stain Studios"],
+        ["Valheim", "1124358970618953818", "Iron Gate AB"],
+        ["Phasmophobia", "1402418103702524046", "Kinetic Games"],
+        ["Lethal Company", "1167674267748540516", "Zeekerss"],
+        ["Dead by Daylight", "357607133254254632", "Behaviour Interactive Inc."],
+        ["Resident Evil 4", "1129504209226711190", "CAPCOM Co., Ltd."],
+        ["Five Nights at Freddy's", "451550771193053194", "Scott Cawthon"],
+        ["Garry's Mod", "356879032584896512", "Facepunch Studios"],
+        ["Left 4 Dead 2", "356954277803065354", "Valve"],
+        ["Portal 2", "359508941782122496", "Valve"],
+        ["Team Fortress 2", "356888577310851072", "Valve"],
+        ["Half-Life 2", "359510373361254400", "Valve"],
+        ["The Forest", "363409179668512788", "Endnight Games Ltd"],
+        ["Sons of the Forest", "1080279445153263686", "Endnight Games Ltd"],
+        ["Subnautica", "1402418337052622949", "Unknown Worlds Entertainment"],
+        ["No Man's Sky", "443159611479031808", "Hello Games"],
+        ["Sea of Thieves", "1505323737749127248", "Rare Ltd"],
+        ["Halo Infinite", "1402416946796036258", "343 Industries"],
+        ["Halo: The Master Chief Collection", "1402418089332834455", ""],
+        ["Gears 5", "1402418052569759815", "The Coalition"],
+        ["DOOM Eternal", "693016355007496202", "id Software"],
+        ["Wolfenstein II: The New Colossus", "385538682184269834", "MachineGames"],
+        ["Metro Exodus", "1124352162890264686", "4A Games"],
+        ["Death Stranding: Director's Cut", "1402418429973233786", "KOJIMA PRODUCTIONS"],
+        ["Detroit: Become Human", "1124351832454615120", "Quantic Dream"],
+        ["It Takes Two", "1161772927566495865", "Hazelight Studios"],
+        ["Overcooked! 2", "479169486583496704", "Ghost Town Games Ltd."],
+        ["Human: Fall Flat", "385538103831429120", "No Brakes Games"],
+        ["Fall Guys", "742897755160313986", "Mediatonic"],
+        ["osu!", "1402418239342120960", ""],
+        ["Geometry Dash", "356942674672091136", "RobTop Games"],
+        ["Brawlhalla", "356944273133928458", "Blue Mammoth Games"],
+        ["MultiVersus", "1124352205194023003", "Player First Games"],
+        ["Naruto Shippuden: Ultimate Ninja Storm 4", "363430045970071552", "CyberConnect2 Co. Ltd."],
+        ["Dragon Ball FighterZ", "419268865667629056", "Arc System Works"],
+        ["Persona 5 Royal", "1207749542183960657", "ATLUS"],
+        ["NieR:Automata", "363425276300099584", "Square Enix"],
+        ["Monster Hunter: World", "477152881196269569", "CAPCOM Co., Ltd."],
+        ["Monster Hunter Rise", "1022248949865791588", "CAPCOM Co., Ltd."],
+        ["Palworld", "1197827812623650866", "Pocketpair"],
+        ["Enshrouded", "1199745463918788740", "Keen Games GmbH"],
+        ["HELLDIVERS 2", "1205090671527071784", "Arrowhead Game Studios"],
+        ["Baldur's Gate III", "1137125502985961543", "Larian Studios"],
+        ["Divinity: Original Sin II - Definitive Edition", "1402418171662569542", "Larian Studios"],
+        ["Dishonored 2", "363431216000532480", "Arkane Studios"],
+        ["BioShock Infinite", "425442995681230858", "Irrational Games"],
+        ["Tomb Raider", "406646264093212682", "Crystal Dynamics"],
+        ["Shadow of the Tomb Raider", "490260586899177491", ""],
+        ["HITMAN 3", "1124356329818050640", "IO Interactive A/S"],
+        ["Mafia: Definitive Edition", "1174042614765457508", "Hangar 13"],
+        ["Sleeping Dogs", "1124354596979097731", "United Front Games"],
+        ["Watch Dogs 2", "425440363688493066", "Ubisoft"],
+        ["Days Gone", "1124351840608333845", "Bend Studio"],
+        ["Ghost of Tsushima", "1440141722167279687", ""],
+        ["Ratchet & Clank: Rift Apart", "1133987640815919125", "Insomniac Games"],
+        ["Uncharted: Legacy of Thieves Collection", "1124353402630062100", "Naughty Dog LLC"],
+        ["Bloodborne", "1440139778141196421", ""],
+        ["Demon's Souls", "1440143195718815854", ""],
+        ["Lies of P", "1153677203305930762", "NEOWIZ"],
+        ["Nioh 2", "1442732259776921763", ""],
+        ["Armored Core VI: Fires of Rubicon", "1146138865673982022", "FromSoftware, Inc."],
+        ["Starfield", "1146972864566788137", "Bethesda Game Studios"],
+        ["The Elder Scrolls Online", "363413894602948608", "ZeniMax Online Studios"],
+        ["FINAL FANTASY XIV ONLINE", "356889262362329098", ""],
+        ["World of Warcraft", "356875762940379136", ""],
+        ["Diablo IV", "1113966530531704943", "Blizzard Entertainment, Inc."],
+        ["Path of Exile", "356888453796986880", "Grinding Gear Games"],
+        ["Lost Ark", "940810636273795162", "Smilegate RPG"],
+        ["Black Desert", "1402418374851432561", "Pearl Abyss"],
+        ["New World: Aeternum", "1402417014731182143", "Amazon Game Studios"],
+        ["Albion Online", "496526645671231488", "Sandbox Interactive GmbH"],
+        ["RuneScape", "357606832899883008", "Jagex Ltd"],
+        ["Old School RuneScape", "1180205756998488064", "Jagex Ltd"],
+        ["Hearthstone", "356875890958925834", ""],
+        ["Marbles on Stream", "1124351830244212767", "Pixel by Pixel Studios Inc."],
+        ["Krunker", "1124349948201279568", "FRVR"],
+        ["Agar.io", "1440140390501191742", ""],
+        ["eFootball", "1174039404919144448", ""],
+        ["Need for Speed: Unbound", "1124359687656194159", ""],
+        ["Need for Speed: Most Wanted", "428052828242706433", ""],
+        ["Clash Royale", "1420796862369239162", ""],
+        ["Free Fire", "1441993244895477830", ""],
+        ["Mobile Legends: Bang Bang", "1441992389232165056", ""],
+        ["Candy Crush Saga", "1440139657655353394", ""],
+        ["Auto Chess", "1124360256999403540", "Chengdu longyuan Network Technology Co.Ltd"]
+    ];
+
+    function def(k, v) { if (st[k] === undefined || st[k] === null) st[k] = v; }
+    def("game", "Counter-Strike 2");
+    def("showDev", true);
+    def("countTime", true);
+    def("keepAlive", true);
+    def("state", "");
+    def("largeImage", "");
+    def("search", "");
+    def("startedAt", Date.now());
+    def("playHours", 0);
+
+    var BY_NAME = {};
+    for (var gi = 0; gi < GAMES.length; gi++) BY_NAME[GAMES[gi][0]] = GAMES[gi];
+
+    var Flux = vendetta.metro.common.FluxDispatcher;
+    if (!Flux) {
+        try { Flux = vendetta.metro.findByProps("dispatch", "subscribe"); } catch (e) { Flux = null; }
+    }
+
+    var assetStore = null;
+    try { assetStore = vendetta.metro.findByProps("getAssetIds"); } catch (e) { assetStore = null; }
+
+    function playStart() {
+        var h = parseFloat(st.playHours);
+        if (isFinite(h) && h > 0) return Date.now() - Math.round(h * 3600000);
+        return st.startedAt;
+    }
+
+    function playLabel() {
+        var h = parseFloat(st.playHours);
+        if (!isFinite(h) || h <= 0) return "Real time since you picked the game";
+        var mins = Math.round(h * 60);
+        return "Showing " + Math.floor(mins / 60) + "h " + (mins % 60) + "m played";
+    }
+
+    function build() {
+        var g = BY_NAME[st.game];
+        if (!g) return null;
+        var act = { name: g[0], application_id: g[1], type: 0, flags: 0 };
+        if (st.showDev && g[2]) act.details = g[2];
+        var line = String(st.state || "").trim();
+        if (line) act.state = line;
+        if (st.countTime) act.timestamps = { start: playStart() };
+        var img = String(st.largeImage || "").trim();
+        if (img) act.assets = { large_image: img, large_text: g[0] };
+        return act;
+    }
+
+    function resolveAssets(act) {
+        if (!act.assets || !assetStore) return act;
+        try {
+            var ids = assetStore.getAssetIds(act.application_id, [act.assets.large_image]);
+            if (ids && ids[0]) act.assets.large_image = ids[0];
+        } catch (e) { /* leave the key as typed */ }
+        return act;
+    }
+
+    function send(act) {
+        if (!Flux || !Flux.dispatch) throw new Error("no dispatcher");
+        Flux.dispatch({
+            type: "LOCAL_ACTIVITY_UPDATE",
+            activity: act,
+            pid: 1608,
+            socketId: "RPC@GamePresence"
+        });
+    }
+
+    function apply() {
+        try {
+            var act = build();
+            if (!act) return;
+            send(resolveAssets(JSON.parse(JSON.stringify(act))));
+            logger.log("[GamePresence] showing " + act.name);
+        } catch (e) {
+            logger.error("[GamePresence] " + (e && e.message ? e.message : e));
+        }
+    }
+
+    function clear() {
+        try { send(null); } catch (e) { /* nothing to clear */ }
+    }
+
+    var timer = null;
+    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+    function startTimer() {
+        stopTimer();
+        if (!st.keepAlive) return;
+        timer = setInterval(function () { apply(); }, 120000);
+    }
+
+    function pick(name) {
+        st.game = name;
+        st.startedAt = Date.now();
+        apply();
+    }
+
+    function Settings() {
+        vendetta.storage.useProxy(st);
+
+        var q = String(st.search || "").toLowerCase().trim();
+        var list = [];
+        for (var i = 0; i < GAMES.length && list.length < 60; i++) {
+            var g = GAMES[i];
+            var hit = !q || g[0].toLowerCase().indexOf(q) >= 0 || (g[2] && g[2].toLowerCase().indexOf(q) >= 0);
+            if (hit) list.push(g);
+        }
+        var cur = BY_NAME[st.game] || [];
+
+        var rows = list.map(function (g) {
+            var on = g[0] === st.game;
+            return React.createElement(RN.TouchableOpacity, {
+                key: g[1],
+                onPress: function () { pick(g[0]); },
+                style: {
+                    paddingVertical: 10,
+                    paddingHorizontal: 16,
+                    backgroundColor: on ? "#5865F222" : "transparent"
+                }
+            },
+                React.createElement(Forms.FormText, { style: { color: on ? "#5865F2" : undefined } }, g[0]),
+                g[2] ? React.createElement(Forms.FormText, { style: { fontSize: 12, opacity: 0.6 } }, g[2]) : null
+            );
+        });
+
+        return React.createElement(RN.ScrollView, { style: { paddingBottom: 24 } },
+            React.createElement(RN.View, { style: { padding: 16 } },
+                React.createElement(Forms.FormText, { style: { marginBottom: 12 } },
+                    "Pick a game. Discord shows it as Playing, with the real game's name, icon and game page.")
+            ),
+            React.createElement(Forms.FormSection, { title: "Now showing" },
+                React.createElement(Forms.FormRow, {
+                    label: cur[0] || "Nothing picked",
+                    subLabel: cur[2] ? cur[2] : "Application " + (cur[1] || "-"),
+                    trailing: Forms.FormRow.Arrow,
+                    onPress: function () { st.startedAt = Date.now(); apply(); }
+                })
+            ),
+            React.createElement(Forms.FormSection, { title: "How it looks" },
+                React.createElement(Forms.FormSwitchRow, {
+                    label: "Show the developer / studio",
+                    subLabel: "The line under the game name",
+                    value: st.showDev,
+                    onValueChange: function (v) { st.showDev = v; apply(); }
+                }),
+                React.createElement(Forms.FormSwitchRow, {
+                    label: "Count time played",
+                    subLabel: "The timer on the card, from when you picked the game",
+                    value: st.countTime,
+                    onValueChange: function (v) { st.countTime = v; apply(); }
+                }),
+                React.createElement(Forms.FormInput, {
+                    title: "Status line",
+                    placeholder: "optional, e.g. Playing on PC",
+                    value: st.state,
+                    onChange: function (v) { st.state = v; apply(); }
+                }),
+                React.createElement(Forms.FormInput, {
+                    title: "Large image",
+                    placeholder: "optional: image URL",
+                    value: st.largeImage,
+                    onChange: function (v) { st.largeImage = v; apply(); }
+                }),
+                React.createElement(Forms.FormSwitchRow, {
+                    label: "Keep it applied",
+                    subLabel: "Sends the activity again every 2 minutes, in case Discord drops it",
+                    value: st.keepAlive,
+                    onValueChange: function (v) { st.keepAlive = v; startTimer(); }
+                })
+            ),
+            React.createElement(Forms.FormSection, { title: "Time played" },
+                React.createElement(Forms.FormRow, {
+                    label: "Time on the card",
+                    subLabel: playLabel()
+                }),
+                React.createElement(Forms.FormInput, {
+                    title: "Hours played",
+                    placeholder: "e.g. 12.5 (0 shows real time)",
+                    value: String(st.playHours || ""),
+                    onChange: function (v) { st.playHours = v; apply(); }
+                }),
+                React.createElement(Forms.FormRow, {
+                    label: "Reset to real time",
+                    subLabel: "Clears the hours above",
+                    trailing: Forms.FormRow.Arrow,
+                    onPress: function () { st.playHours = 0; apply(); }
+                })
+            ),
+            React.createElement(Forms.FormSection, { title: "Games (" + GAMES.length + ")" },
+                React.createElement(Forms.FormInput, {
+                    title: "Search",
+                    placeholder: "game or studio",
+                    value: st.search,
+                    onChange: function (v) { st.search = v; }
+                })
+            ),
+            rows
+        );
+    }
+
+    return {
+        onLoad: function () {
+            st.startedAt = st.startedAt || Date.now();
+            apply();
+            startTimer();
+        },
+        onUnload: function () {
+            stopTimer();
+            clear();
+        },
+        settings: Settings
+    };
+})();
